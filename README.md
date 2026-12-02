@@ -22,14 +22,6 @@ A full-stack natural-language Business Intelligence (BI) web application that le
 
 ---
 
-## Project Overview
-
-**AI Data Analysis Assistant** bridges the gap between raw tabular spreadsheets and actionable data insights. Users upload `.csv`, `.xlsx`, or `.xls` files through a React dashboard, which triggers backend dataset profiling (`pandas` + `openpyxl`) and stores dataset metadata in SQLite.
-
-When a user submits a natural-language question—or triggers the one-click **Auto-Generate EDA Report**—the Flask backend sends the dataset schema profile (never exposing raw private file paths) to Google's Gemini models using structured JSON output (`pydantic` schemas). Gemini generates Pandas and Plotly Express/Graph Objects code, which is verified by a Python Abstract Syntax Tree (`ast`) validator and executed inside a restricted namespace. If execution raises an error, a self-healing retry loop feeds the traceback back to the model for an automatic fix before summarizing the computed numbers into a concise business explanation.
-
----
-
 ## Problem Statement
 
 Exploring unfamiliar datasets and answering ad-hoc business questions typically requires writing repetitive Pandas aggregations and visualization boilerplate, creating a barrier for non-technical stakeholders and slowing down exploratory data analysis (EDA) for analysts. On the other hand, executing LLM-generated code directly on a server introduces security risks (arbitrary file access, OS command execution, or unsafe imports) and reliability issues when generated code contains syntax or runtime bugs.
@@ -66,26 +58,6 @@ This project addresses both challenges by:
 
 ---
 
-## System Architecture
-
-```mermaid
-flowchart LR
-    User["User (React + Vite UI)"] -->|Upload CSV/Excel| UploadAPI["Flask API (/api/upload)"]
-    UploadAPI --> Profiler["profiler.py (Pandas + OpenPyXL)"]
-    Profiler --> DB[("SQLite (analytics.db)")]
-    UploadAPI --> Files[("Local Storage (uploads/)")]
-
-    User -->|Ask Question / Auto-EDA| QueryAPI["Flask API (/query or /auto-report)"]
-    QueryAPI --> Analyzer["analyzer.py (Orchestrator)"]
-    Analyzer -->|Schema Profile + Prompt| Gemini["Google Gemini API (Structured JSON)"]
-    Gemini -->|Generated Pandas/Plotly Code| Sandbox["sandbox.py (AST Validator + Restricted exec)"]
-    Sandbox -->|Runtime Error (Attempt 1)| Analyzer
-    Sandbox -->|Result + Plotly JSON| Analyzer
-    Analyzer -->|Computed Result| Gemini
-    Gemini -->|2-3 Sentence Explanation| Analyzer
-    Analyzer --> DB
-    Analyzer -->|JSON Response| User
-```
 
 ### Request Flow Summary
 
@@ -224,37 +196,6 @@ npm run build
 npm run preview
 ```
 
----
-
-## API Endpoints
-
-Base URL: `http://127.0.0.1:5000/api`
-
-| Method | Endpoint | Description | Request Body / Params |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/upload` | Uploads a `.csv`, `.xlsx`, or `.xls` file, profiles it, and stores it in SQLite. | `multipart/form-data` with `file` field |
-| `GET` | `/api/datasets` | Lists all uploaded datasets ordered by upload timestamp (descending). | None |
-| `GET` | `/api/datasets/<dataset_id>` | Retrieves a dataset's metadata, schema profile, and full `QueryLog` history. | Path param: `dataset_id` (`int`) |
-| `DELETE` | `/api/datasets/<dataset_id>` | Deletes a dataset, its `QueryLog` entries, and the file in `backend/uploads/`. | Path param: `dataset_id` (`int`) |
-| `POST` | `/api/datasets/<dataset_id>/query` | Generates, validates, and executes Pandas/Plotly code for a question and logs the result. | JSON: `{ "question": "..." }` |
-| `POST` | `/api/datasets/<dataset_id>/auto-report` | Generates 4 EDA questions from the dataset profile and executes each one. | None |
-| `GET` | `/api/models` | Lists available Gemini models supporting `generateContent`. | None |
-| `POST` | `/api/datasets/<dataset_id>/test-plan` | Diagnostic endpoint that returns a structured `CodePlanSchema` without executing code. | JSON: `{ "question": "..." }` (optional) |
-
----
-
-## Screenshots
-
-> Add screenshots of your running application (e.g., dataset profiling view, interactive Plotly charts, Auto-EDA report, and generated Pandas code toggle) inside a `docs/screenshots/` folder and link them here:
-
-```markdown
-<!-- Example:
-![Dashboard & Dataset Profile](docs/screenshots/dashboard-profile.png)
-![Natural Language Query & Plotly Chart](docs/screenshots/query-chart.png)
--->
-```
-
----
 
 ## Future Enhancements
 
